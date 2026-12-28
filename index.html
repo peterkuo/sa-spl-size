@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="SA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="sa-spl-size — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Saudi Post (SPL) domestic parcel actual vs volumetric weight (L×W×H/5000) and 15% ZATCA VAT rate estimator — offline and private.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="sa-spl-size">
-  <meta property="og:description" content="sa-spl-size — a simple offline counter for phones, tablets and desktops.">
-  <title>sa-spl-size</title>
+  <meta property="og:title" content="Saudi Post SPL Size &amp; Rate">
+  <meta property="og:description" content="Calculate Saudi Post (SPL) domestic volumetric weight (L×W×H/5000), chargeable kg, and 15% VAT tariff offline.">
+  <title>Saudi Post SPL Size &amp; Rate</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,21 +26,235 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">sa-spl-size</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">Saudi Post SPL Size &amp; Rate</strong>
+          <span class="region-badge" data-text="regionBadge">SA Only</span>
+          <span class="ver-wrap" dir="ltr">
+            <small id="version"></small>
+            <small class="beta-tag">· Beta</small>
+            <small class="byline">by TaiOne</small>
+          </span>
+        </div>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3L2 20h20L12 3z"/>
+        <path d="M12 9v5"/>
+        <circle cx="12" cy="17" r="0.8" fill="currentColor"/>
+      </svg>
+      <span id="lawReviewText"></span>
+    </div>
+
+    <div class="print-header" aria-hidden="true">
+      <strong id="printTitle">Saudi Post SPL Size &amp; Rate</strong>
+      <small data-text="printMeta">Saudi Post (SPL) Domestic Parcel Estimate · 2025–2026 · ZATCA 15% VAT</small>
+    </div>
+
+    <section id="mobileSummaryBar" class="card mobile-summary" aria-live="polite">
+      <div class="mobile-summary-top">
+        <span class="label" data-text="mobileResultLabel">Est. Total (incl. 15% VAT)</span>
+        <span id="mobileBasisPill" class="status-pill">Volumetric</span>
+      </div>
+      <div class="mobile-summary-main">
+        <output id="mobileHeroOut" class="num" dir="auto">0.00 SAR</output>
+        <span id="mobileHeroSub" class="muted num" dir="auto">Billed: 8 kg</span>
+      </div>
     </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div class="mobile-tabs" role="tablist" aria-label="View">
+      <button id="tabBtnInputs" type="button" class="tab-btn" role="tab" data-tab="inputs" aria-selected="true" data-text="tabInputs">Parcel &amp; Service</button>
+      <button id="tabBtnResults" type="button" class="tab-btn" role="tab" data-tab="results" aria-selected="false" data-text="tabResults">Breakdown &amp; Limits</button>
+    </div>
+
+    <div class="workspace-grid">
+      <section id="panelInputs" class="card tab-panel" role="tabpanel" aria-labelledby="tabBtnInputs">
+        <div class="field">
+          <span class="label" data-text="presetsLabel">Common Box Presets</span>
+          <div class="preset-row" role="group">
+            <button type="button" class="preset-btn" data-preset="small" data-text="presetSmall">Small 25×20×10</button>
+            <button type="button" class="preset-btn" data-preset="shoebox" data-text="presetShoe">Shoebox 34×22×13</button>
+            <button type="button" class="preset-btn" data-preset="medium" data-text="presetMedium">Medium 45×35×25</button>
+            <button type="button" class="preset-btn" data-preset="large" data-text="presetLarge">Large 50×40×30</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="dimsHeading">Dimensions (cm) &amp; Actual Weight (kg)</span>
+          <div class="dims-grid">
+            <div class="input-box">
+              <label for="lenInput" data-text="lengthLabel">Length (cm)</label>
+              <input id="lenInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="300" step="1" value="45">
+            </div>
+            <div class="input-box">
+              <label for="widInput" data-text="widthLabel">Width (cm)</label>
+              <input id="widInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="300" step="1" value="35">
+            </div>
+            <div class="input-box">
+              <label for="heiInput" data-text="heightLabel">Height (cm)</label>
+              <input id="heiInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="300" step="1" value="25">
+            </div>
+            <div class="input-box input-weight">
+              <label for="weightInput" data-text="weightLabel">Actual Weight (kg)</label>
+              <input id="weightInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="100" step="0.1" value="2.5">
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="serviceLabel">SPL Domestic Service</span>
+          <div class="seg-row" role="group">
+            <button type="button" class="seg-btn" data-service="express" aria-pressed="true">
+              <strong data-text="svcExpress">Express</strong>
+              <small data-text="svcExpressSub">Doorstep · max 30 kg</small>
+            </button>
+            <button type="button" class="seg-btn" data-service="economy" aria-pressed="false">
+              <strong data-text="svcEconomy">Economy</strong>
+              <small data-text="svcEconomySub">Branch · max 50 kg</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="zoneLabel">Route Zone</span>
+          <div class="seg-row" role="group">
+            <button type="button" class="seg-btn compact" data-zone="interCity" aria-pressed="true" data-text="zoneInter">Inter-city</button>
+            <button type="button" class="seg-btn compact" data-zone="sameCity" aria-pressed="false" data-text="zoneSame">Within City</button>
+          </div>
+        </div>
+
+        <details id="customRateDetails" class="custom-box">
+          <summary data-text="customSummary">Custom / Contract Rate Override (SAR excl. VAT)</summary>
+          <div class="custom-inner">
+            <button id="customToggleBtn" type="button" class="check-btn" aria-pressed="false">
+              <svg class="check-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="4"/>
+                <path class="tick" d="M7.5 12.5l3 3 6-6.5"/>
+              </svg>
+              <span data-text="customToggle">Use custom SPL contract tariff</span>
+            </button>
+            <div class="custom-grid">
+              <div class="input-box">
+                <label for="customBaseInput" data-text="customBaseLabel">Base ≤ 5 kg (SAR)</label>
+                <input id="customBaseInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="10000" step="1" value="45">
+              </div>
+              <div class="input-box">
+                <label for="customExtraInput" data-text="customExtraLabel">Extra per kg (SAR)</label>
+                <input id="customExtraInput" type="number" size="1" dir="ltr" inputmode="decimal" min="0" max="10000" step="0.5" value="4.5">
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="action-row">
+          <button id="copySummary" type="button" class="btn-primary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span data-text="copySummary">Copy</span>
+          </button>
+          <button id="printBtn" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 9V3h12v6"/>
+              <rect x="3" y="9" width="18" height="9" rx="2"/>
+              <path d="M6 15h12v6H6z"/>
+            </svg>
+            <span data-text="printBtn">Print A4</span>
+          </button>
+          <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+      </section>
+
+      <section id="panelResults" class="card hero-card tab-panel is-mobile-hidden" role="tabpanel" aria-labelledby="tabBtnResults" aria-live="polite">
+        <div class="hero-head">
+          <span class="label" data-text="heroLabel">Estimated Total (incl. 15% VAT)</span>
+          <span id="statusPill" class="status-pill">Volumetric Weight Wins</span>
+        </div>
+
+        <div class="hero-metric">
+          <output id="heroOutput" class="num" dir="auto">0.00 SAR</output>
+        </div>
+        <div id="heroSub" class="sub-metric num" dir="auto"></div>
+
+        <div class="breakdown-grid">
+          <div class="bd-cell">
+            <span data-text="bdExcl">Pre-VAT Tariff</span>
+            <strong id="bdExclVal" class="num" dir="auto">0.00 SAR</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdVat">ZATCA 15% VAT</span>
+            <strong id="bdVatVal" class="num" dir="auto">0.00 SAR</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdBilled">Billed Tier</span>
+            <strong id="bdBilledVal" class="num accent-text" dir="auto">0 kg</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdVolCost">Volumetric Extra</span>
+            <strong id="bdVolCostVal" class="num" dir="auto">+0.00 SAR</strong>
+          </div>
+        </div>
+
+        <div class="compare-box">
+          <div class="compare-head">
+            <svg class="box-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2l9 4.5v11L12 22l-9-4.5v-11L12 2z"/>
+              <path d="M12 22V11M12 11l9-4.5M12 11L3 6.5"/>
+            </svg>
+            <strong data-text="compareTitle">Actual vs Volumetric Weight (L×W×H ÷ 5000)</strong>
+          </div>
+
+          <div class="bar-group">
+            <div class="bar-label">
+              <span data-text="actualRow">Actual Scale Weight</span>
+              <strong id="actualWeightVal" class="num" dir="auto">2.50 kg</strong>
+            </div>
+            <div class="bar-track">
+              <div id="actualBar" class="bar-fill bar-actual"></div>
+            </div>
+          </div>
+
+          <div class="bar-group">
+            <div class="bar-label">
+              <span data-text="volumetricRow">Volumetric Weight</span>
+              <strong id="volWeightVal" class="num" dir="auto">7.88 kg</strong>
+            </div>
+            <div class="bar-track">
+              <div id="volBar" class="bar-fill bar-vol"></div>
+            </div>
+          </div>
+
+          <p id="formulaLine" class="formula-line num" dir="auto"></p>
+          <p id="volAdvice" class="advice-line"></p>
+        </div>
+
+        <div class="limits-box">
+          <div class="limits-head">
+            <strong data-text="limitsTitle">SPL Domestic Size &amp; Weight Check</strong>
+            <span id="limitsBadge" class="limit-pill">OK</span>
+          </div>
+          <div class="limit-chips">
+            <span id="chipDimSum" class="limit-chip num" dir="auto"></span>
+            <span id="chipMaxSide" class="limit-chip num" dir="auto"></span>
+            <span id="chipWeight" class="limit-chip num" dir="auto"></span>
+          </div>
+          <p id="limitsNote" class="muted"></p>
+          <p id="rateNote" class="muted num"></p>
+        </div>
+
+        <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; SPL Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
     <div class="lang-row">
@@ -47,6 +262,18 @@
       <select id="language" aria-label="Language"></select>
     </div>
     <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Saudi Post (SPL) Rules &amp; 15% VAT</h3>
+      <p data-text="rulesVolNote"></p>
+      <p data-text="rulesVatNote"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,15 +295,20 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=sa-spl-size&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=sa-spl-size&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

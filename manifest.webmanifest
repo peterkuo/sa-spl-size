@@ -1,6 +1,6 @@
 {
-  "name": "sa-spl-size",
-  "short_name": "sa-spl-size",
+  "name": "Saudi Post SPL Size & Rate",
+  "short_name": "SPL Size & Rate",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

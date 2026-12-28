@@ -2,7 +2,7 @@
 const prefix = 'webapp:' + self.registration.scope + ':';
 const installed = prefix + 'manual';
 const files = [
-  './', './index.html', './style.css', './app.js', './manifest.webmanifest',
+  './', './index.html', './style.css', './calc.js', './app.js', './manifest.webmanifest',
   './version.js', './locales.js', './site.js', './download.js', './versions.js', './offline.html', './LICENSE',
   './icons/app-180.png', './icons/app-192.png', './icons/app-512.png'
 ];
@@ -118,14 +118,12 @@ self.addEventListener('fetch', event => {
   if (!files.includes(file)) return;
   event.respondWith((async () => {
     const name = url.searchParams.get('__assets')==='installed' ? installed : browser;
-    const hit = await caches.match(file,{cacheName:name}) ||
-      await caches.match(file,{cacheName:name===browser ? installed : browser});
-    if (!hit) return fetch(request);
-    if (!['script','style'].includes(request.destination)) return hit;
-    const headers = new Headers(hit.headers);
-    headers.set('Cache-Control','no-store');
-    headers.delete('Content-Encoding');
-    headers.delete('Content-Length');
-    return new Response(hit.body,{headers});
+    const cached = await caches.match(file,{cacheName:name});
+    if (cached) return cached;
+    if (name!==browser) {
+      const other = await caches.match(file,{cacheName:browser});
+      if (other) return other;
+    }
+    return fetch(file,{cache:'no-store'});
   })());
 });
